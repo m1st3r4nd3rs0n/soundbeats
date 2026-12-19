@@ -264,9 +264,6 @@
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span>Soundbeats</span></div>
     <div id="now"><span id="title">No track loaded</span></div>
     <div class="bar-right">
-      <button id="clean" class="ghost" title="Hide interface (H)" aria-label="Hide interface">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 9 7a11 11 0 01-2.4 3.4M6.6 6.7C3.9 8.2 3 10.6 3 12c0 2.5 4 7 9 7 1.6 0 3-.4 4.3-1.1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>
-      </button>
       <button id="full" class="ghost" title="Fullscreen (F)" aria-label="Fullscreen">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/></svg>
       </button>
@@ -1155,7 +1152,6 @@ $("toggle").addEventListener("click", () => {
   const open = !document.body.classList.toggle("collapsed");
   $("toggle").classList.toggle("on", open);
 });
-$("clean").addEventListener("click", () => document.body.classList.toggle("clean"));
 $("full").addEventListener("click", () => {
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
