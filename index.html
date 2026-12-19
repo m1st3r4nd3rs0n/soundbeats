@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soundbeats</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;450;500;600&display=swap">
+<style>
+  :root {
+    --app:    #0a0b0d;
+    --stage:  #09090b;
+    --panel:  #121317;
+    --raised: #191a1f;
+    --line:   #24262c;
+    --line-2: #2f3138;
+    --text:   #e9eaee;
+    --dim:    #8a8d97;
+    --faint:  #5b5e68;
+    --accent: #e8e8ea;
+    --bar-h: 38px;
+    --transport-h: 58px;
+    --panel-w: 286px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--app);
+    color: var(--text);
+    font: 13px/1.45 "IBM Plex Sans", ui-sans-serif, -apple-system, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+  #app {
+    display: grid;
+    grid-template-rows: var(--bar-h) 1fr var(--transport-h);
+    height: 100dvh;
+  }
+
+  /* ---------------------------------------------------------- title bar */
+  #bar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 10px 0 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    user-select: none;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    flex: none;
+  }
+  .brand .mark {
+    display: flex; align-items: flex-end; gap: 1.5px; height: 12px;
+  }
+  .brand .mark i { width: 2px; background: var(--accent); border-radius: 1px; display: block; }
+  .brand .mark i:nth-child(1) { height: 5px; }
+  .brand .mark i:nth-child(2) { height: 12px; }
+  .brand .mark i:nth-child(3) { height: 8px; }
+  .brand .mark i:nth-child(4) { height: 3px; }
+
+  #now {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+  }
+  #title {
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--dim); font-size: 12px;
+  }
+  .bar-right { display: flex; align-items: center; gap: 2px; flex: none; }
+
+  /* ------------------------------------------------------------ buttons */
+  button {
+    font: inherit; color: var(--text); cursor: pointer;
+    background: var(--raised); border: 1px solid var(--line);
+    border-radius: 5px; padding: 6px 11px;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+  }
+  button:hover { background: #1f2027; border-color: var(--line-2); }
+  button:active { background: #16171c; }
+  button.ghost {
+    background: none; border-color: transparent; color: var(--dim);
+    padding: 6px; border-radius: 5px; display: grid; place-items: center;
+  }
+  button.ghost:hover { background: var(--raised); color: var(--text); }
+  button.ghost.on { color: var(--accent); }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* -------------------------------------------------------------- stage */
+  main { display: flex; min-height: 0; }
+  #stage { position: relative; flex: 1; min-width: 0; background: var(--stage); }
+  #vis { display: block; width: 100%; height: 100%; }
+
+  #drop {
+    position: absolute; inset: 0;
+    display: grid; place-content: center; justify-items: center; gap: 14px;
+    text-align: center; transition: opacity .25s ease;
+  }
+  #drop.hide { opacity: 0; pointer-events: none; }
+  #drop .glyph { color: var(--faint); }
+  #drop h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .01em; }
+  #drop p { margin: -6px 0 0; color: var(--faint); font-size: 12px; }
+  #dropPick { padding: 7px 16px; }
+  #ring {
+    position: absolute; inset: 20px; border: 1px dashed transparent;
+    border-radius: 8px; pointer-events: none; transition: border-color .15s ease;
+  }
+  body.dragging #ring { border-color: var(--accent); }
+  body.dragging #drop { opacity: 1; }
+
+  /* ---------------------------------------------------------- transport */
+  #transport {
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 16px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  #play {
+    width: 34px; height: 34px; flex: none; padding: 0;
+    display: grid; place-items: center;
+    border-radius: 50%; border-color: var(--line-2);
+  }
+  #play svg { margin-left: 1px; }
+  #play .ico-pause, #play.playing .ico-play { display: none; }
+  #play.playing .ico-pause { display: block; margin-left: 0; }
+  .time { font-size: 11px; color: var(--dim); flex: none; }
+  #seek { flex: 1; min-width: 80px; }
+  .vol { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dim); }
+  #vol { width: 78px; }
+
+  /* ------------------------------------------------------------ sliders */
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; background: none;
+    height: 18px; cursor: pointer; --p: 0%;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) 0 var(--p), var(--line-2) var(--p) 100%);
+  }
+  input[type=range]::-moz-range-track {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) 0 var(--p), var(--line-2) var(--p) 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--text); margin-top: -4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--text);
+  }
+
+  /* ----------------------------------------------------------- inspector */
+  #panel {
+    width: var(--panel-w); flex: none;
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); border-left: 1px solid var(--line);
+    transition: margin-right .22s ease;
+  }
+  body.collapsed #panel { margin-right: calc(var(--panel-w) * -1); }
+  #panelScroll { overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+
+  section { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  section:last-of-type { border-bottom: 0; }
+  section > h2 {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0; padding: 14px 16px 9px;
+    font-size: 10px; font-weight: 500; letter-spacing: .15em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  #led { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .12; }
+  #bpm { margin-left: auto; font-size: 10px; letter-spacing: .05em; color: var(--dim); }
+
+  .row {
+    display: grid; grid-template-columns: 74px 1fr 40px;
+    align-items: center; gap: 10px; padding: 3px 16px;
+  }
+  .row > label { color: var(--dim); font-size: 12px; }
+  .row .val { text-align: right; font-size: 11px; color: var(--dim); }
+
+  /* segmented control */
+  .seg {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
+    margin: 2px 16px 8px; padding: 2px;
+    background: var(--app); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .seg button {
+    background: none; border: 0; border-radius: 4px; padding: 5px 0;
+    font-size: 10.5px; color: var(--dim); letter-spacing: .01em;
+  }
+  .seg button:hover { background: var(--raised); color: var(--text); }
+  .seg button[aria-pressed=true] { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+
+  /* switches */
+  .row.check { grid-template-columns: 1fr auto; padding-block: 5px; }
+  .row.check > label { cursor: pointer; }
+  input[type=checkbox] {
+    -webkit-appearance: none; appearance: none; margin: 0;
+    width: 30px; height: 17px; border-radius: 9px; cursor: pointer;
+    background: var(--app); border: 1px solid var(--line-2);
+    position: relative; transition: background .15s ease, border-color .15s ease;
+  }
+  input[type=checkbox]::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--dim); transition: transform .15s ease, background .15s ease;
+  }
+  input[type=checkbox]:checked { border-color: var(--accent); }
+  input[type=checkbox]:checked::after { transform: translateX(13px); background: var(--accent); }
+
+  /* color wells */
+  .swatches { display: flex; gap: 8px; padding: 4px 16px 2px; }
+  .well { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
+  input[type=color] {
+    -webkit-appearance: none; appearance: none;
+    width: 26px; height: 22px; padding: 0; cursor: pointer;
+    background: none; border: 1px solid var(--line-2); border-radius: 4px;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+
+  .actions { display: flex; gap: 6px; padding: 6px 16px 2px; }
+  .actions button { flex: 1; font-size: 12px; padding: 7px 8px; }
+  .actions button.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .hint { margin: 6px 0 0; padding: 0 16px; color: var(--faint); font-size: 11px; line-height: 1.6; }
+  kbd {
+    font: 10px "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 4px; color: var(--dim);
+  }
+
+  /* status strip */
+  #status {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-top: 1px solid var(--line);
+    background: var(--app); color: var(--faint); font-size: 10.5px;
+    white-space: nowrap; overflow: hidden;
+  }
+  #statusDot { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); flex: none; }
+  body.live #statusDot { background: var(--accent); }
+
+  body.clean #bar, body.clean #transport, body.clean #panel { display: none; }
+  input[type=file] { display: none; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 680px) {
+    :root { --panel-w: 260px; }
+    #panel { position: absolute; right: 0; top: var(--bar-h); bottom: var(--transport-h); z-index: 4; }
+    body.collapsed #panel { margin-right: calc(var(--panel-w) * -1 - 2px); }
+    .brand span:last-child { display: none; }
+    #transport { gap: 10px; padding: 0 10px; }
+    .vol { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header id="bar">
+    <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span>Soundbeats</span></div>
+    <div id="now"><span id="title">No track loaded</span></div>
+    <div class="bar-right">
+      <button id="clean" class="ghost" title="Hide interface (H)" aria-label="Hide interface">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 9 7a11 11 0 01-2.4 3.4M6.6 6.7C3.9 8.2 3 10.6 3 12c0 2.5 4 7 9 7 1.6 0 3-.4 4.3-1.1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>
+      </button>
+      <button id="full" class="ghost" title="Fullscreen (F)" aria-label="Fullscreen">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/></svg>
+      </button>
+      <button id="toggle" class="ghost on" title="Inspector (Tab)" aria-label="Toggle inspector">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div id="stage">
+      <canvas id="vis"></canvas>
+      <div id="ring"></div>
+      <div id="drop">
+        <span class="glyph">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 11v2"/></svg>
+        </span>
+        <h2>Drop a track to begin</h2>
+        <p>MP3, M4A, WAV &middot; drop an image to make it pulse</p>
+        <button id="dropPick">Choose a file</button>
+      </div>
+    </div>
+
+    <aside id="panel">
+      <div id="panelScroll">
+        <section>
+          <h2>Source</h2>
+          <div class="actions">
+            <button id="pickAudio">Track</button>
+            <button id="pickImage">Image</button>
+          </div>
+          <p class="hint" id="imgName">No image loaded</p>
+          <input type="file" id="fileAudio" accept="audio/*">
+          <input type="file" id="fileImage" accept="image/*">
+        </section>
+
+        <section>
+          <h2>Visual</h2>
+          <div class="seg" id="mode" role="group" aria-label="Style">
+            <button data-mode="none" aria-pressed="false">Off</button>
+            <button data-mode="bars" aria-pressed="true">Bars</button>
+            <button data-mode="mirror" aria-pressed="false">Mirror</button>
+            <button data-mode="radial" aria-pressed="false">Radial</button>
+            <button data-mode="wave" aria-pressed="false">Wave</button>
+          </div>
+          <div class="row"><label for="bars">Bars</label><input type="range" id="bars" min="12" max="160" step="1"><span class="val mono" id="barsV"></span></div>
+          <div class="row"><label for="gap">Gap</label><input type="range" id="gap" min="0" max="80" step="1"><span class="val mono" id="gapV"></span></div>
+          <div class="row"><label for="gain">Gain</label><input type="range" id="gain" min="50" max="300" step="5"><span class="val mono" id="gainV"></span></div>
+          <div class="row"><label for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="95" step="1"><span class="val mono" id="smoothV"></span></div>
+          <div class="row"><label for="peak">Peak decay</label><input type="range" id="peak" min="0" max="100" step="1"><span class="val mono" id="peakV"></span></div>
+          <div class="row"><label for="trail">Trails</label><input type="range" id="trail" min="0" max="92" step="1"><span class="val mono" id="trailV"></span></div>
+          <div class="swatches">
+            <span class="well"><input type="color" id="accent"><label for="accent">Accent</label></span>
+            <span class="well"><input type="color" id="bg"><label for="bg">Ground</label></span>
+          </div>
+          <div class="row check"><label for="glow">Glow</label><input type="checkbox" id="glow"></div>
+          <div class="row check"><label for="round">Rounded caps</label><input type="checkbox" id="round"></div>
+        </section>
+
+        <section>
+          <h2>Beat<span id="led"></span><span id="bpm" class="mono">--- BPM</span></h2>
+          <div class="row"><label for="thresh">Sensitivity</label><input type="range" id="thresh" min="100" max="220" step="1"><span class="val mono" id="threshV"></span></div>
+          <div class="row"><label for="band">Band</label><input type="range" id="band" min="2" max="40" step="1"><span class="val mono" id="bandV"></span></div>
+          <div class="row"><label for="refract">Hold</label><input type="range" id="refract" min="40" max="600" step="10"><span class="val mono" id="refractV"></span></div>
+          <div class="row"><label for="decay">Pulse decay</label><input type="range" id="decay" min="1" max="20" step="1"><span class="val mono" id="decayV"></span></div>
+          <div class="row check"><label for="flash">Flash ground</label><input type="checkbox" id="flash"></div>
+        </section>
+
+        <section>
+          <h2>Impact</h2>
+          <div class="row"><label for="punch">Punch</label><input type="range" id="punch" min="0" max="100" step="1"><span class="val mono" id="punchV"></span></div>
+          <div class="row"><label for="halo">Halo</label><input type="range" id="halo" min="0" max="100" step="1"><span class="val mono" id="haloV"></span></div>
+          <div class="row"><label for="split">RGB split</label><input type="range" id="split" min="0" max="100" step="1"><span class="val mono" id="splitV"></span></div>
+        </section>
+
+        <section>
+          <h2>Particles</h2>
+          <div class="seg" id="field" role="group" aria-label="Particle field">
+            <button data-field="none" aria-pressed="false">Off</button>
+            <button data-field="dots" aria-pressed="false">Dots</button>
+            <button data-field="shards" aria-pressed="true">Shards</button>
+            <button data-field="logo" aria-pressed="false">Logo</button>
+          </div>
+          <div class="row"><label for="count">Count</label><input type="range" id="count" min="0" max="220" step="5"><span class="val mono" id="countV"></span></div>
+          <div class="row"><label for="pspeed">Speed</label><input type="range" id="pspeed" min="5" max="140" step="1"><span class="val mono" id="pspeedV"></span></div>
+          <div class="row check"><label for="burst">Burst on beat</label><input type="checkbox" id="burst"></div>
+        </section>
+
+        <section>
+          <h2>Image</h2>
+          <div class="row"><label for="imgSize">Size</label><input type="range" id="imgSize" min="5" max="90" step="1"><span class="val mono" id="imgSizeV"></span></div>
+          <div class="row"><label for="imgPulse">Pulse</label><input type="range" id="imgPulse" min="0" max="100" step="1"><span class="val mono" id="imgPulseV"></span></div>
+          <div class="row"><label for="imgOpacity">Opacity</label><input type="range" id="imgOpacity" min="10" max="100" step="1"><span class="val mono" id="imgOpacityV"></span></div>
+          <div class="row"><label for="imgSpin">Spin</label><input type="range" id="imgSpin" min="-60" max="60" step="1"><span class="val mono" id="imgSpinV"></span></div>
+          <div class="row check"><label for="imgShake">Beat shake</label><input type="checkbox" id="imgShake"></div>
+          <div class="actions"><button id="clearImage">Remove image</button></div>
+        </section>
+
+        <section>
+          <h2>Presets</h2>
+          <div class="actions">
+            <button data-preset="minimal">Minimal</button>
+            <button data-preset="club">Club</button>
+            <button data-preset="logo">Logo</button>
+            <button data-preset="impact">Impact</button>
+          </div>
+          <div class="actions">
+            <button id="random" class="accent">Randomize</button>
+            <button id="reset">Reset</button>
+          </div>
+          <p class="hint">
+            <kbd>space</kbd> play &middot; <kbd>R</kbd> randomize &middot; <kbd>tab</kbd> inspector<br>
+            <kbd>H</kbd> hide interface &middot; <kbd>F</kbd> fullscreen
+          </p>
+        </section>
+      </div>
+      <div id="status"><span id="statusDot"></span><span id="diag" class="mono">idle</span></div>
+    </aside>
+  </main>
+
+  <footer id="transport">
+    <button id="play" title="Play / pause (space)" aria-label="Play or pause">
+      <svg class="ico-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5l12 7.5-12 7.5z"/></svg>
+      <svg class="ico-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
+    </button>
+    <span class="time mono" id="cur">0:00</span>
+    <input type="range" id="seek" value="0" min="0" max="1000" step="1" aria-label="Seek">
+    <span class="time mono" id="dur">0:00</span>
+    <span class="vol">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/></svg>
+      <input type="range" id="vol" value="100" min="0" max="100" aria-label="Volume">
+    </span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ state */
+
+const DEFAULTS = {
+  mode: "bars", bars: 64, gap: 30, gain: 120, smooth: 78, peak: 40, trail: 0,
+  accent: "#e8e8ea", bg: "#09090a", glow: false, round: true,
+  thresh: 132, band: 12, refract: 160, decay: 7, flash: false,
+  imgSize: 26, imgPulse: 50, imgOpacity: 100, imgSpin: 0, imgShake: false,
+  punch: 45, halo: 55, split: 30,
+  field: "shards", count: 70, pspeed: 45, burst: true,
+};
+const S = Object.assign({}, DEFAULTS);
+
+const $ = (id) => document.getElementById(id);
+function fill(el) {
+  const min = Number(el.min) || 0, max = Number(el.max) || 100;
+  el.style.setProperty("--p", (((el.value - min) / (max - min)) * 100).toFixed(1) + "%");
+}
+const canvas = $("vis");
+const ctx = canvas.getContext("2d");
+
+let audioCtx = null, analyser = null, srcNode = null, gainNode = null;
+let freq = null, wave = null;
+let image = null, imageName = "", chanR = null, chanB = null;
+
+let peaks = [];            // per-bar peak-with-decay
+let levels = [];           // per-bar smoothed level
+let energyLog = [];        // recent low-band energy, for the running average
+let pulse = 0;             // 0..1, decays after each beat
+let bass = 0;              // 0..1, continuous low-end level
+let lastBeat = 0;
+let intervals = [];        // gaps between beats, for the BPM readout
+let bpmShown = 0;
+let spinAngle = 0;
+let shakeX = 0, shakeY = 0;
+
+// WebKit can output silence when a MediaElementSource is built on a detached
+// element, and setting crossOrigin on a blob: source can fail the load — so
+// the element lives in the DOM and carries no CORS attribute.
+const audio = new Audio();
+audio.preload = "auto";
+audio.setAttribute("playsinline", "");
+document.addEventListener("DOMContentLoaded", () => document.body.appendChild(audio));
+if (document.body) document.body.appendChild(audio);
+
+const MEDIA_ERR = {
+  1: "loading was cancelled",
+  2: "a network error",
+  3: "the file could not be decoded",
+  4: "this format isn't supported by this browser — try MP3, M4A or WAV",
+};
+audio.addEventListener("error", () => {
+  const code = audio.error ? audio.error.code : 0;
+  setStatus("Can't play " + (trackName || "file") + " \u2014 " + (MEDIA_ERR[code] || "unknown error"));
+});
+
+/* ------------------------------------------------------------- persistence */
+
+function save() {
+  try { localStorage.setItem("soundbeats", JSON.stringify(S)); } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem("soundbeats");
+    if (raw) Object.assign(S, JSON.parse(raw));
+  } catch (e) {}
+}
+
+/* ------------------------------------------------------------------ audio */
+
+let trackName = "";
+function setStatus(msg) { $("title").textContent = msg; }
+
+function ensureAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().then(() => {
+        if (audioCtx.state === "suspended" && trackName) setStatus(trackName + " \u2014 press play to start");
+      });
+    }
+    return;
+  }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    srcNode = audioCtx.createMediaElementSource(audio);
+  } catch (e) {
+    audioCtx = null;
+    setStatus("Visualizer unavailable in this browser \u2014 audio only");
+    return;
+  }
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 4096;
+  gainNode = audioCtx.createGain();
+  srcNode.connect(analyser);
+  analyser.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+  freq = new Uint8Array(analyser.frequencyBinCount);
+  wave = new Uint8Array(analyser.fftSize);
+  applyAnalyser();
+}
+function applyAnalyser() {
+  if (analyser) analyser.smoothingTimeConstant = 0;
+}
+
+function loadAudioFile(file) {
+  ensureAudio();
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.src = URL.createObjectURL(file);
+  trackName = file.name.replace(/\.[^.]+$/, "");
+  setStatus(trackName);
+  $("drop").classList.add("hide");
+  audio.play().then(() => {
+    if (audioCtx && audioCtx.state !== "running") setStatus(trackName + " \u2014 press play to start audio");
+  }).catch(err => setStatus(trackName + " \u2014 press play (" + err.name + ")"));
+}
+
+/* Pre-tinted copies of the image, one per channel. Drawing them at opposite
+   offsets under "lighter" is what produces the colour fringing on a hit. */
+function channelCopy(img, rgb) {
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d");
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = "multiply";
+  x.fillStyle = rgb;
+  x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = "destination-in";
+  x.drawImage(img, 0, 0);
+  return c;
+}
+
+function loadImageFile(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    image = img;
+    imageName = file.name;
+    chanR = channelCopy(img, "#ff0000");
+    chanB = channelCopy(img, "#00ffff");
+    $("imgName").textContent = file.name;
+  };
+  img.src = url;
+}
+
+/* ----------------------------------------------------------------- canvas */
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(r.width * dpr));
+  canvas.height = Math.max(1, Math.round(r.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+/* Logarithmic bucketing: linear FFT bins crowd everything into the low end,
+   so map each bar onto an exponentially widening slice of the spectrum. */
+function buckets(n) {
+  const out = new Array(n).fill(0);
+  if (!freq) return out;
+  const nyquist = audioCtx.sampleRate / 2;
+  const minBin = Math.max(1, Math.floor(30 / nyquist * freq.length));
+  const maxBin = Math.floor(16000 / nyquist * freq.length);
+  const ratio = maxBin / minBin;
+  let prev = minBin;
+  for (let i = 0; i < n; i++) {
+    let next = Math.floor(minBin * Math.pow(ratio, (i + 1) / n));
+    if (next <= prev) next = prev + 1;
+    let sum = 0, count = 0;
+    for (let b = prev; b < next && b < freq.length; b++) { sum += freq[b]; count++; }
+    out[i] = count ? (sum / count) / 255 : 0;
+    prev = next;
+  }
+  return out;
+}
+
+function detectBeat(now) {
+  const n = Math.max(2, Math.floor(freq.length * S.band / 1000));
+  let sum = 0, lin = 0;
+  for (let i = 0; i < n; i++) { sum += freq[i] * freq[i]; lin += freq[i]; }
+  const energy = sum / n / (255 * 255);
+
+  // Continuous low-end level, so the image still breathes between beats.
+  const level = lin / n / 255;
+  bass += (level - bass) * (level > bass ? 0.5 : 0.08);
+
+  energyLog.push(energy);
+  if (energyLog.length > 60) energyLog.shift();
+  const avg = energyLog.reduce((a, b) => a + b, 0) / energyLog.length;
+
+  if (energyLog.length > 12 && energy > avg * (S.thresh / 100) && energy > 0.002 &&
+      now - lastBeat > S.refract) {
+    if (lastBeat) {
+      intervals.push(now - lastBeat);
+      if (intervals.length > 12) intervals.shift();
+    }
+    lastBeat = now;
+    pulse = 1;
+    if (S.imgShake) {
+      shakeX = (Math.random() - 0.5) * 2;
+      shakeY = (Math.random() - 0.5) * 2;
+    }
+  }
+  pulse *= 1 - S.decay / 100;
+  shakeX *= 0.86; shakeY *= 0.86;
+}
+
+function paintBackground(w, h) {
+  const flash = S.flash ? pulse * 0.09 : 0;
+  if (S.trail > 0) {
+    ctx.globalAlpha = 1 - S.trail / 100;
+    ctx.fillStyle = S.bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = S.bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (flash > 0) {
+    ctx.globalAlpha = flash;
+    ctx.fillStyle = S.accent;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function bar(x, y, w, h) {
+  const r = S.round ? Math.min(w / 2, h / 2, 6) : 0;
+  ctx.beginPath();
+  if (r > 0 && ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+
+function drawBars(w, h, vals, mirror) {
+  const n = vals.length;
+  const slot = w / n;
+  const bw = Math.max(1, slot * (1 - S.gap / 100));
+  const off = (slot - bw) / 2;
+  const base = mirror ? h / 2 : h - 2;
+  const maxH = mirror ? h / 2 - 6 : h - 40;
+
+  ctx.fillStyle = S.accent;
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(1, vals[i]);
+    const bh = Math.max(1.5, v * maxH);
+    const x = i * slot + off;
+    if (mirror) {
+      bar(x, base - bh, bw, bh);
+      ctx.globalAlpha = 0.35;
+      bar(x, base, bw, bh);
+      ctx.globalAlpha = 1;
+    } else {
+      bar(x, base - bh, bw, bh);
+    }
+    // peak cap
+    const p = peaks[i] || 0;
+    if (p > 0.02) {
+      const py = base - Math.max(1.5, p * maxH) - 3;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(x, py, bw, 1.5);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawRadial(w, h, vals) {
+  const cx = w / 2, cy = h / 2;
+  const radius = Math.min(w, h) * (0.16 + S.imgSize / 500) + pulse * 6;
+  const maxLen = Math.min(w, h) / 2 - radius - 24;
+  const n = vals.length;
+  ctx.strokeStyle = S.accent;
+  ctx.lineCap = S.round ? "round" : "butt";
+  const slotAngle = (Math.PI * 2) / n;
+  ctx.lineWidth = Math.max(1, (slotAngle * radius) * (1 - S.gap / 100));
+  for (let i = 0; i < n; i++) {
+    const v = Math.min(1, vals[i]);
+    const len = Math.max(2, v * maxLen);
+    const a = i * slotAngle - Math.PI / 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(cx + ca * radius, cy + sa * radius);
+    ctx.lineTo(cx + ca * (radius + len), cy + sa * (radius + len));
+    ctx.stroke();
+  }
+}
+
+function drawWave(w, h) {
+  analyser.getByteTimeDomainData(wave);
+  const amp = (h / 2 - 20) * (S.gain / 100);
+  ctx.strokeStyle = S.accent;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  const step = Math.max(1, Math.floor(wave.length / w));
+  for (let i = 0; i < wave.length; i += step) {
+    const x = (i / wave.length) * w;
+    const y = h / 2 + ((wave[i] - 128) / 128) * amp;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawImage(w, h) {
+  if (!image) return;
+  const react = Math.max(pulse, bass * 0.6);
+  const amount = S.imgPulse / 100;
+  const scale = 1 + react * amount;
+  const target = Math.min(w, h) * (S.imgSize / 100);
+  const ratio = image.width / image.height;
+  const iw = ratio >= 1 ? target : target * ratio;
+  const ih = ratio >= 1 ? target / ratio : target;
+
+  ctx.save();
+  ctx.translate(w / 2 + shakeX * 22, h / 2 + shakeY * 22);
+  ctx.rotate(spinAngle);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = (S.imgOpacity / 100) * (1 - amount * 0.25 + react * amount * 0.25);
+
+  if (S.halo > 0) {
+    ctx.shadowColor = S.accent;
+    ctx.shadowBlur = (S.halo / 100) * (10 + react * 55);
+  }
+  ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
+  ctx.shadowBlur = 0;
+
+  const shift = react * (S.split / 100) * (iw * 0.05);
+  if (shift > 0.4 && chanR && chanB) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha *= 0.55;
+    ctx.drawImage(chanR, -iw / 2 - shift, -ih / 2, iw, ih);
+    ctx.drawImage(chanB, -iw / 2 + shift, -ih / 2, iw, ih);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* No track yet: draw a slow synthetic pattern so the stage reads as live. */
+function idle(now, w, h) {
+  const n = Math.min(S.bars, 64);
+  const t = REDUCED ? 0 : now / 1000;
+  const vals = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i / n;
+    vals[i] = (0.10 + 0.30 * Math.pow(1 - p, 1.4)) *
+              (0.55 + 0.45 * Math.sin(t * 1.1 + p * 6.0)) *
+              (0.7 + 0.3 * Math.sin(t * 0.37 + p * 13.0));
+  }
+  peaks = new Array(n).fill(0);
+  ctx.globalAlpha = 0.5;
+  if (S.mode === "none") { ctx.globalAlpha = 1; return; }
+  if (S.mode === "radial") drawRadial(w, h, vals);
+  else drawBars(w, h, vals, S.mode === "mirror");
+  ctx.globalAlpha = 1;
+}
+
+let diagLast = 0;
+function diagnostics(now) {
+  if (now - diagLast < 500) return;
+  diagLast = now;
+  const state = audioCtx ? audioCtx.state : "no context";
+  const el = !audio.src ? "no file"
+    : audio.error ? "error " + audio.error.code
+    : audio.paused ? "paused" : "playing";
+  document.body.classList.toggle("live", state === "running" && el === "playing");
+  $("diag").textContent = state + " \u00b7 " + el +
+    " \u00b7 " + fmtTime(audio.currentTime) + " \u00b7 vol " + Math.round(audio.volume * 100) + "%";
+}
+
+let ledLast = 0, bpmLast = 0;
+function monitor(now) {
+  if (now - ledLast > 40) {
+    ledLast = now;
+    $("led").style.opacity = (0.12 + pulse * 0.88).toFixed(2);
+  }
+  if (now - bpmLast > 700) {
+    bpmLast = now;
+    if (intervals.length >= 4) {
+      const sorted = intervals.slice().sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      let bpm = Math.round(60000 / median);
+      while (bpm > 190) bpm = Math.round(bpm / 2);
+      while (bpm && bpm < 55) bpm = bpm * 2;
+      if (bpm !== bpmShown) { bpmShown = bpm; $("bpm").textContent = bpm + " BPM"; }
+    } else if (bpmShown) {
+      bpmShown = 0; $("bpm").textContent = "--- BPM";
+    }
+  }
+}
+
+/* Depth field: each particle drifts toward the viewer, so size and spacing
+   grow as z falls. Respawned at the back when it passes the camera. */
+let parts = [];
+const partRand = () => ({
+  x: (Math.random() - 0.5), y: (Math.random() - 0.5),
+  z: 0.25 + Math.random() * 0.75,
+  rot: Math.random() * Math.PI * 2,
+  spin: (Math.random() - 0.5) * 1.2,
+  size: 0.6 + Math.random() * 0.9,
+  px: 0, py: 0, seen: false,
+});
+
+function updateParticles(dt) {
+  if (parts.length !== S.count) {
+    parts = [];
+    for (let i = 0; i < S.count; i++) parts.push(partRand());
+  }
+  const speed = (S.pspeed / 100) * 0.22 * (S.burst ? 1 + pulse * 2.2 : 1);
+  for (const q of parts) {
+    q.z -= speed * dt;
+    q.rot += q.spin * dt;
+    if (q.z <= 0.18) { Object.assign(q, partRand(), { z: 1.0 }); }
+  }
+}
+
+function drawParticles(w, h) {
+  if (S.field === "none" || !parts.length) return;
+  const cx = w / 2, cy = h / 2;
+  const base = Math.min(w, h) * 0.013;
+  ctx.lineCap = "round";
+  for (const q of parts) {
+    const proj = 1 / q.z;
+    const x = cx + q.x * w * 0.85 * proj;
+    const y = cy + q.y * h * 0.85 * proj;
+    const size = base * q.size * proj;
+    if (x < -size * 4 || x > w + size * 4 || y < -size * 4 || y > h + size * 4) {
+      q.px = x; q.py = y; q.seen = true; continue;
+    }
+    const alpha = Math.max(0.08, Math.min(0.8, 1.15 - q.z));
+    ctx.globalAlpha = alpha;
+
+    // Streak between last frame and this one — real motion blur on a punch.
+    if (q.seen && S.field !== "logo") {
+      const dx = x - q.px, dy = y - q.py;
+      if (dx * dx + dy * dy > size * size) {
+        ctx.strokeStyle = S.accent;
+        ctx.lineWidth = size * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(q.px, q.py);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+    }
+
+    if (S.field === "dots") {
+      ctx.fillStyle = S.accent;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (S.field === "shards") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(q.rot);
+      ctx.fillStyle = S.accent;
+      const sw = size * 0.5, sh = size * 2.6;
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(-sw / 2, -sh / 2, sw, sh, sw / 2); ctx.fill(); }
+      else ctx.fillRect(-sw / 2, -sh / 2, sw, sh);
+      ctx.restore();
+    } else if (S.field === "logo" && image) {
+      const ratio = image.width / image.height;
+      const iw = size * 5, ih = iw / ratio;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(q.rot * 0.3);
+      ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
+      ctx.restore();
+    }
+    q.px = x; q.py = y; q.seen = true;
+  }
+  ctx.globalAlpha = 1;
+}
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+
+  paintBackground(w, h);
+
+  diagnostics(now);
+  if (!audio.src) idle(now, w, h);   // only before a track is loaded
+
+  if (analyser) {
+    analyser.getByteFrequencyData(freq);
+    detectBeat(now);
+
+    const n = S.bars;
+    const raw = buckets(n);
+    if (levels.length !== n) { levels = new Array(n).fill(0); peaks = new Array(n).fill(0); }
+    const release = Math.max(0.04, 1 - S.smooth / 100);
+    const attack = Math.min(1, release * 3);
+    for (let i = 0; i < n; i++) {
+      const v = Math.min(1.6, raw[i] * (S.gain / 100));
+      levels[i] += (v - levels[i]) * (v > levels[i] ? attack : release);
+      peaks[i] = v > peaks[i] ? v : Math.max(0, peaks[i] - (S.peak / 100) * dt * 1.6);
+    }
+
+    monitor(now);
+    spinAngle += (S.imgSpin / 60) * dt * (1 + pulse);
+  }
+
+  updateParticles(dt);
+
+  // Everything on the stage sits inside one camera transform, so a beat
+  // zooms the whole composition rather than scaling the logo alone.
+  const cam = 1 + pulse * (S.punch / 100) * 0.55;
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(cam, cam);
+  ctx.translate(-w / 2, -h / 2);
+
+  drawParticles(w, h);
+
+  if (analyser && S.mode !== "none") {
+    ctx.shadowBlur = S.glow ? 16 + pulse * 14 : 0;
+    ctx.shadowColor = S.accent;
+    if (S.mode === "wave") drawWave(w, h);
+    else if (S.mode === "radial") drawRadial(w, h, levels);
+    else drawBars(w, h, levels, S.mode === "mirror");
+    ctx.shadowBlur = 0;
+  }
+
+  drawImage(w, h);
+  ctx.restore();
+}
+
+/* --------------------------------------------------------------- controls */
+
+const RANGES = {
+  bars: { fmt: v => v },
+  gap: { fmt: v => v + "%" },
+  gain: { fmt: v => (v / 100).toFixed(1) + "x" },
+  smooth: { fmt: v => (v / 100).toFixed(2), on: applyAnalyser },
+  peak: { fmt: v => v + "%" },
+  trail: { fmt: v => v + "%" },
+  thresh: { fmt: v => (v / 100).toFixed(2) },
+  band: { fmt: v => v * 22 + "Hz" },
+  refract: { fmt: v => v + "ms" },
+  decay: { fmt: v => v + "%" },
+  imgSize: { fmt: v => v + "%" },
+  imgPulse: { fmt: v => v + "%" },
+  imgOpacity: { fmt: v => v + "%" },
+  imgSpin: { fmt: v => v + "" },
+  punch: { fmt: v => v + "%" },
+  halo: { fmt: v => v + "%" },
+  split: { fmt: v => v + "%" },
+  count: { fmt: v => v },
+  pspeed: { fmt: v => v + "%" },
+};
+
+function syncUI() {
+  for (const key in RANGES) {
+    const el = $(key);
+    if (!el) continue;
+    el.value = S[key];
+    fill(el);
+    $(key + "V").textContent = RANGES[key].fmt(S[key]);
+  }
+  document.querySelectorAll("#mode button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode));
+  });
+  document.querySelectorAll("#field button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.field === S.field));
+  });
+  $("accent").value = S.accent;
+  $("bg").value = S.bg;
+  $("glow").checked = S.glow;
+  $("round").checked = S.round;
+  $("flash").checked = S.flash;
+  $("imgShake").checked = S.imgShake;
+  $("burst").checked = S.burst;
+  document.documentElement.style.setProperty("--accent", S.accent);
+  document.documentElement.style.setProperty("--bg", S.bg);
+  applyAnalyser();
+}
+
+for (const key in RANGES) {
+  const el = $(key);
+  if (!el) continue;
+  el.addEventListener("input", () => {
+    S[key] = Number(el.value);
+    fill(el);
+    $(key + "V").textContent = RANGES[key].fmt(S[key]);
+    if (RANGES[key].on) RANGES[key].on();
+    save();
+  });
+}
+$("field").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-field]");
+  if (!btn) return;
+  S.field = btn.dataset.field;
+  document.querySelectorAll("#field button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b === btn));
+  });
+  save();
+});
+
+["glow", "round", "flash", "imgShake", "burst"].forEach(key => {
+  $(key).addEventListener("change", e => { S[key] = e.target.checked; save(); });
+});
+$("mode").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-mode]");
+  if (!btn) return;
+  S.mode = btn.dataset.mode;
+  document.querySelectorAll("#mode button").forEach(b => {
+    b.setAttribute("aria-pressed", String(b === btn));
+  });
+  save();
+});
+["accent", "bg"].forEach(key => {
+  $(key).addEventListener("input", e => {
+    S[key] = e.target.value;
+    document.documentElement.style.setProperty("--" + key, S[key]);
+    save();
+  });
+});
+
+const PRESETS = {
+  minimal: { mode: "bars", bars: 48, gap: 45, gain: 110, smooth: 82, peak: 30, trail: 0,
+             accent: "#e8e8ea", bg: "#09090a", glow: false, round: true, flash: false, imgPulse: 25, imgSpin: 0 },
+  club:    { mode: "mirror", bars: 96, gap: 20, gain: 160, smooth: 66, peak: 55, trail: 55,
+             accent: "#ff5a3c", bg: "#000000", glow: true, round: false, flash: true, imgPulse: 60, imgShake: true },
+  impact:  { mode: "radial", bars: 128, gap: 42, gain: 140, smooth: 72, peak: 45,
+             punch: 75, halo: 70, split: 45, trail: 0,
+             field: "shards", count: 90, pspeed: 62, burst: true,
+             accent: "#ffffff", bg: "#000000", glow: false, flash: false,
+             imgSize: 30, imgPulse: 35, imgSpin: 0, imgShake: false,
+             thresh: 128, refract: 150, decay: 9 },
+  logo:    { mode: "radial", bars: 120, gap: 35, gain: 135, smooth: 74, peak: 40, trail: 25,
+             accent: "#9be7d2", bg: "#0b0d0d", glow: false, round: true, flash: false,
+             imgSize: 30, imgPulse: 70, imgSpin: 4, imgShake: false },
+};
+document.querySelectorAll("[data-preset]").forEach(b => {
+  b.addEventListener("click", () => { Object.assign(S, PRESETS[b.dataset.preset]); syncUI(); save(); });
+});
+/* Randomize: wide enough to surprise, bounded so every roll is usable —
+   one hue drives both accent and the near-black ground it sits on. */
+const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const chance = p => Math.random() < p;
+
+function hslHex(h, sPct, lPct) {
+  const sN = sPct / 100, lN = lPct / 100;
+  const k = n => (n + h / 30) % 12;
+  const a = sN * Math.min(lN, 1 - lN);
+  const f = n => Math.round(255 * (lN - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+  return "#" + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+function randomize() {
+  const hue = rnd(0, 359);
+  Object.assign(S, {
+    mode: pick(["bars", "bars", "mirror", "radial", "wave"]),
+    bars: rnd(24, 140),
+    gap: rnd(8, 58),
+    gain: rnd(95, 205),
+    smooth: rnd(55, 88),
+    peak: rnd(10, 70),
+    trail: chance(0.5) ? 0 : rnd(20, 68),
+    accent: hslHex(hue, rnd(45, 85), rnd(56, 74)),
+    bg: hslHex((hue + rnd(-25, 25) + 360) % 360, rnd(5, 18), rnd(3, 7)),
+    glow: chance(0.4),
+    round: chance(0.6),
+    flash: chance(0.3),
+    thresh: rnd(112, 152),
+    band: rnd(6, 22),
+    refract: rnd(90, 260),
+    decay: rnd(4, 12),
+    imgPulse: rnd(30, 85),
+    imgSpin: chance(0.3) ? rnd(-20, 20) : 0,
+    imgShake: chance(0.35),
+    punch: rnd(20, 85),
+    halo: rnd(0, 80),
+    split: chance(0.6) ? rnd(15, 60) : 0,
+    field: pick(["none", "dots", "shards", "shards"]),
+    count: rnd(30, 160),
+    pspeed: rnd(20, 90),
+    burst: chance(0.7),
+  });
+  syncUI();
+  save();
+}
+$("random").addEventListener("click", randomize);
+
+$("reset").addEventListener("click", () => { Object.assign(S, DEFAULTS); syncUI(); save(); });
+
+/* ------------------------------------------------------------------ files */
+
+$("pickAudio").addEventListener("click", () => $("fileAudio").click());
+$("dropPick").addEventListener("click", () => $("fileAudio").click());
+$("pickImage").addEventListener("click", () => $("fileImage").click());
+$("fileAudio").addEventListener("change", e => { if (e.target.files[0]) loadAudioFile(e.target.files[0]); });
+$("fileImage").addEventListener("change", e => { if (e.target.files[0]) loadImageFile(e.target.files[0]); });
+$("clearImage").addEventListener("click", () => { image = null; $("imgName").textContent = "No image loaded"; });
+
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("dragleave", () => { if (--dragDepth <= 0) document.body.classList.remove("dragging"); });
+window.addEventListener("drop", e => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove("dragging");
+  for (const file of e.dataTransfer.files) {
+    if (file.type.startsWith("audio/")) loadAudioFile(file);
+    else if (file.type.startsWith("image/")) loadImageFile(file);
+  }
+});
+
+/* -------------------------------------------------------------- transport */
+
+function fmtTime(t) {
+  if (!isFinite(t)) return "0:00";
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+function togglePlay() {
+  if (!audio.src) { $("fileAudio").click(); return; }
+  ensureAudio();
+  if (audioCtx && audioCtx.state !== "running") audioCtx.resume();
+  if (audio.paused) audio.play().catch(err => setStatus("Blocked: " + err.name));
+  else audio.pause();
+}
+$("play").addEventListener("click", togglePlay);
+audio.addEventListener("play", () => $("play").classList.add("playing"));
+audio.addEventListener("pause", () => $("play").classList.remove("playing"));
+audio.addEventListener("loadedmetadata", () => $("dur").textContent = fmtTime(audio.duration));
+audio.addEventListener("timeupdate", () => {
+  $("cur").textContent = fmtTime(audio.currentTime);
+  if (!seeking && audio.duration) { $("seek").value = (audio.currentTime / audio.duration) * 1000; fill($("seek")); }
+});
+let seeking = false;
+$("seek").addEventListener("pointerdown", () => seeking = true);
+$("seek").addEventListener("change", () => {
+  if (audio.duration) audio.currentTime = ($("seek").value / 1000) * audio.duration;
+  seeking = false;
+});
+$("vol").addEventListener("input", e => { audio.volume = e.target.value / 100; fill(e.target); });
+
+$("toggle").addEventListener("click", () => {
+  const open = !document.body.classList.toggle("collapsed");
+  $("toggle").classList.toggle("on", open);
+});
+$("clean").addEventListener("click", () => document.body.classList.toggle("clean"));
+$("full").addEventListener("click", () => {
+  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, button")) return;
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "Tab") { e.preventDefault(); $("toggle").click(); }
+  else if (e.key.toLowerCase() === "h") document.body.classList.toggle("clean");
+  else if (e.key.toLowerCase() === "f") $("full").click();
+  else if (e.key.toLowerCase() === "r") randomize();
+});
+/* ------------------------------------------------------------------- boot */
+
+load();
+syncUI();
+resize();
+audio.volume = 1;
+fill($("vol"));
+fill($("seek"));
+requestAnimationFrame(frame);
+</script>
+
+</body>
+</html>
